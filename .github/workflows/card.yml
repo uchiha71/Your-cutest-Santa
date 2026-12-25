@@ -1,0 +1,43 @@
+name: Make Christmas card
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install numpy opencv-python-headless
+      - name: Make the lily video
+        run: |
+          git clone --depth 1 https://github.com/mishratanya2311/lily-animation-python lily
+          cd lily
+          python generate_lily_animation.py
+      - name: Prepare the page for phones
+        run: |
+          mkdir site
+          cp index.html site/
+          ffmpeg -y -i lily/lily_3d_botanical_animation.mp4 -vf scale=720:-2 -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart -an site/lilies.mp4
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
